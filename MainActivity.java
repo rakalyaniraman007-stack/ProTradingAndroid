@@ -1,0 +1,88 @@
+package com.example.protrading;
+
+import android.app.Activity;
+import android.os.Bundle;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.graphics.Color;
+import java.io.ByteArrayInputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
+
+public class MainActivity extends Activity {
+    private WebView webView;
+
+    @Override public void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        getWindow().setStatusBarColor(Color.rgb(11,16,32));
+        getWindow().setNavigationBarColor(Color.rgb(11,16,32));
+        webView = new WebView(this);
+        webView.setBackgroundColor(Color.rgb(11,16,32));
+        WebSettings settings = webView.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setAllowFileAccess(true);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                String path = request.getUrl().getPath();
+                if (path != null && path.equals("/api/chart")) {
+                    try {
+                        String symbol = request.getUrl().getQueryParameter("s");
+                        String interval = request.getUrl().getQueryParameter("i");
+                        String range = request.getUrl().getQueryParameter("r");
+                        if (symbol == null || interval == null || range == null) {
+                            return response(400, "Bad Request", "{}");
+                        }
+                        String endpoint = "https://query1.finance.yahoo.com/v8/finance/chart/"
+                                + java.net.URLEncoder.encode(symbol, "UTF-8").replace("+", "%20")
+                                + "?interval=" + java.net.URLEncoder.encode(interval, "UTF-8")
+                                + "&range=" + java.net.URLEncoder.encode(range, "UTF-8");
+                        HttpURLConnection conn = (HttpURLConnection) new URL(endpoint).openConnection();
+                        conn.setRequestProperty("User-Agent", "Mozilla/5.0");
+                        conn.setConnectTimeout(12000);
+                        conn.setReadTimeout(15000);
+                        int code = conn.getResponseCode();
+                        InputStream in = code >= 400 ? conn.getErrorStream() : conn.getInputStream();
+                        byte[] bytes = in.readAllBytes();
+                        in.close();
+                        conn.disconnect();
+                        return new WebResourceResponse("application/json", "UTF-8", code, 
+                                code == 200 ? "OK" : "Upstream Error",
+                                java.util.Collections.singletonMap("Cache-Control", "no-store"),
+                                new ByteArrayInputStream(bytes));
+                    } catch (Exception e) {
+                        String msg = "{\"error\":\"" + e.getClass().getSimpleName() + ": " +
+                                String.valueOf(e.getMessage()).replace("\"", "'") + "\"}";
+                        return response(502, "Bad Gateway", msg);
+                    }
+                }
+                return super.shouldInterceptRequest(view, request);
+            }
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                super.onPageFinished(view, url);
+            }
+        });
+        setContentView(webView);
+        webView.loadUrl("file:///android_asset/index.html");
+    }
+
+    private WebResourceResponse response(int code, String reason, String body) {
+        return new WebResourceResponse("application/json", "UTF-8", code, reason,
+                java.util.Collections.emptyMap(),
+                new ByteArrayInputStream(body.getBytes(StandardCharsets.UTF_8)));
+    }
+
+    @Override public void onBackPressed() {
+        if (webView != null && webView.canGoBack()) webView.goBack();
+        else super.onBackPressed();
+    }
+}
