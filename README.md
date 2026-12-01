@@ -22,4 +22,4 @@ NOTES
 - Yahoo Finance may throttle, delay, or deny data. This is not an official
   exchange real-time feed.
 - Trading signals are educational only. No orders are placed.
-- 
+-
