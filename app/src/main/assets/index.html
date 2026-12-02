@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pro Trading Dashboard</title>
+<style>
+:root{--bg:#0b1020;--panel:#121a2b;--panel2:#182338;--text:#e7edf8;--muted:#8b9bb4;--line:#26344c;--green:#20c997;--red:#ff647c;--blue:#65a6ff;--yellow:#f5c451;--purple:#b99aff}
+:root.light{--bg:#f3f6fb;--panel:#fff;--panel2:#edf2f9;--text:#172338;--muted:#65758e;--line:#dce4ef;--green:#078b68;--red:#d93e58;--blue:#286bd6;--yellow:#a87900;--purple:#7652bd}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px system-ui,Arial,sans-serif}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line);background:var(--panel);position:sticky;top:0;z-index:5}
+.brand{font-size:17px;font-weight:800}.brand span{color:var(--blue)}.muted{color:var(--muted)}button,select,input{font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 10px}button{cursor:pointer}button.active{background:var(--blue);color:white;border-color:var(--blue)}button:hover{filter:brightness(1.12)}
+main{max-width:1500px;margin:auto;padding:14px;display:grid;gap:12px}.toolbar,.panel,.stat{background:var(--panel);border:1px solid var(--line);border-radius:12px}.toolbar{padding:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}.toolbar label{color:var(--muted);font-size:12px;display:flex;gap:6px;align-items:center}
+.stats{display:grid;grid-template-columns:repeat(5,minmax(120px,1fr));gap:10px}.stat{padding:12px}.stat small{color:var(--muted);display:block}.stat strong{font-size:20px;display:block;margin-top:5px}.positive{color:var(--green)}.negative{color:var(--red)}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:12px}.left{min-width:0;display:grid;gap:12px}.panel{padding:12px}.panel h3{font-size:14px;margin:0 0 10px}.chart-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.legend{display:flex;gap:12px;flex-wrap:wrap;color:var(--muted);font-size:12px}#chart{width:100%;height:440px;display:block;touch-action:pan-y}#indicator{width:100%;height:110px;display:block}#volume{width:100%;height:80px;display:block}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.scroll{overflow:auto;max-height:310px}table{width:100%;border-collapse:collapse;font-size:12px}td,th{text-align:left;padding:8px;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--muted);font-weight:600;position:sticky;top:0;background:var(--panel)}
+.signal{padding:12px;border-radius:10px;background:var(--panel2);margin-bottom:8px}.signal b{font-size:16px}.tag{display:inline-block;padding:3px 7px;border-radius:20px;font-size:11px;background:var(--panel2);border:1px solid var(--line);margin:2px}
+.watchrow{display:flex;justify-content:space-between;padding:9px 4px;border-bottom:1px solid var(--line);cursor:pointer}.watchrow:hover{background:var(--panel2)}
+.note{font-size:12px;color:var(--muted);line-height:1.5}.status{font-size:12px;color:var(--muted)}.error{color:var(--red)}.good{color:var(--green)}
+input[type=checkbox]{accent-color:var(--blue)}.checks{display:flex;gap:12px;flex-wrap:wrap}.checks label{font-size:12px;color:var(--muted)}
+@media(max-width:900px){.layout{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}#chart{height:360px}.grid2{grid-template-columns:1fr}}
+@media(max-width:480px){main{padding:8px}.stats{grid-template-columns:repeat(2,1fr)}.stat strong{font-size:17px}header{padding:10px}.toolbar{gap:6px}select,button{padding:7px 8px}#chart{height:320px}}
+</style></head>
+<body>
+<header><div><div class="brand">⚡ PRO <span>TRADING</span> DESK</div><div class="status" id="status">Connecting to local data server…</div></div><button id="theme">☼ Theme</button></header>
+<main>
+ <section class="toolbar">
+  <label>Symbol <select id="symbol"></select></label>
+  <label>Timeframe <select id="tf"><option value="1m|1d">1m</option><option value="5m|5d" selected>5m</option><option value="15m|5d">15m</option><option value="30m|5d">30m</option><option value="60m|1mo">1H</option><option value="1d|6mo">1D</option><option value="1wk|2y">1W</option></select></label>
+  <label>Refresh <select id="refresh"><option value="5">5 sec</option><option value="15" selected>15 sec</option><option value="30">30 sec</option><option value="60">1 min</option></select></label>
+  <button id="reload" class="active">↻ Refresh</button><button id="pause">Ⅱ Pause</button>
+ </section>
+ <section class="stats">
+  <div class="stat"><small>LAST PRICE</small><strong id="price">—</strong><small id="change">Waiting for data</small></div>
+  <div class="stat"><small>MARKET TREND</small><strong id="trend">—</strong><small id="trendDetail">EMA 20 / 50</small></div>
+  <div class="stat"><small>RSI (14)</small><strong id="rsi">—</strong><small id="rsiState">Neutral</small></div>
+  <div class="stat"><small>MACD</small><strong id="macd">—</strong><small id="macdState">Signal / histogram</small></div>
+  <div class="stat"><small>ATR (14)</small><strong id="atr">—</strong><small>Volatility estimate</small></div>
+ </section>
+ <div class="layout">
+  <div class="left">
+   <section class="panel">
+    <div class="chart-head"><div><b id="chartTitle">NIFTY · 5m</b> <span class="muted" id="ohlc"></span></div><div class="legend"><span style="color:var(--green)">● Bull</span><span style="color:var(--red)">● Bear</span><span style="color:var(--blue)">— EMA 20</span><span style="color:var(--yellow)">— EMA 50</span></div></div>
+    <div class="checks" style="margin:10px 0"><label><input type="checkbox" id="ema20" checked> EMA 20</label><label><input type="checkbox" id="ema50" checked> EMA 50</label><label><input type="checkbox" id="ema200"> EMA 200</label><label><input type="checkbox" id="fvg" checked> FVG</label><label><input type="checkbox" id="levels" checked> Swing levels</label><label><input type="checkbox" id="signalsOn" checked> Signal markers</label></div>
+    <canvas id="chart"></canvas><canvas id="volume"></canvas><canvas id="indicator"></canvas>
+    <div class="note">Chart uses Yahoo Finance chart data through your local Python proxy. Intraday feeds may be delayed, incomplete, or unavailable for some symbols. This is an educational analysis tool, not an exchange-certified feed.</div>
+   </section>
+   <div class="grid2">
+    <section class="panel"><h3>ICT / SMC Market Structure</h3><div id="structure"></div></section>
+    <section class="panel"><h3>Trade Plan (ATR-based)</h3><div id="tradePlan"></div><div class="note">Illustrative levels only. Confirm the setup manually; signals are not guaranteed.</div></section>
+   </div>
+   <div class="grid2">
+    <section class="panel"><h3>Detected Zones</h3><div id="zones" class="scroll"></div></section>
+    <section class="panel"><h3>Indicator Summary</h3><div id="summary"></div></section>
+   </div>
+   <section class="panel"><h3>Recent Candle Data</h3><div class="scroll"><table><thead><tr><th>Time</th><th>Open</th><th>High</th><th>Low</th><th>Close</th><th>Volume</th></tr></thead><tbody id="candles"></tbody></table></div></section>
+  </div>
+  <aside class="left">
+   <section class="panel"><h3>Watchlist</h3><div id="watchlist"></div></section>
+   <section class="panel"><h3>Signal Scanner</h3><div id="signalBox" class="note">Load market data to scan.</div></section>
+   <section class="panel"><h3>Risk Calculator</h3>
+    <label class="note">Account balance <input id="balance" type="number" value="1000" min="0" style="width:100%;margin:5px 0 10px"></label>
+    <label class="note">Risk per trade (%) <input id="riskPct" type="number" value="1" min="0.1" max="10" step="0.1" style="width:100%;margin:5px 0 10px"></label>
+    <label class="note">Stop distance (price) <input id="stopDist" type="number" value="10" min="0.00001" step="any" style="width:100%;margin:5px 0 10px"></label>
+    <button id="calcRisk" class="active">Calculate position size</button><div id="riskResult" class="signal" style="margin-top:10px">Enter your values.</div>
+   </section>
+   <section class="panel"><h3>How to use</h3><div class="note">1. Select an instrument and timeframe.<br>2. Check trend, RSI, MACD and ATR.<br>3. Review BOS/CHoCH, liquidity sweeps and FVG zones.<br>4. Use the ATR-based plan as a study reference, not an automatic order.<br>5. Set your own stop-loss and position size before trading.</div></section>
+  </aside>
+ </div>
+</main>
+<script>
+const SYMBOLS=[
+ ["NIFTY","Nifty 50","^NSEI"],["BANKNIFTY","Nifty Bank","^NSEBANK"],["SENSEX","BSE Sensex","^BSESN"],
+ ["RELIANCE","Reliance Industries","RELIANCE.NS"],["TCS","TCS","TCS.NS"],["HDFCBANK","HDFC Bank","HDFCBANK.NS"],
+ ["GOLD","Gold Futures","GC=F"],["SILVER","Silver Futures","SI=F"],["XAUUSD","Gold / USD","XAUUSD=X"],
+ ["EURUSD","EUR / USD","EURUSD=X"],["USDINR","USD / INR","INR=X"],["BTCUSD","Bitcoin","BTC-USD"],["ETHUSD","Ethereum","ETH-USD"],
+ ["NASDAQ","Nasdaq 100","^NDX"],["SPX","S&P 500","^GSPC"]
+];
+const $=id=>document.getElementById(id);let candles=[],symbolIndex=0,paused=false,timer=null,lastResult=null,hover=-1;
+const fmt=(v)=>v==null||!Number.isFinite(v)?"—":Number(v).toLocaleString("en-US",{maximumFractionDigits:v<10?4:2});
+const pct=(v)=>v==null?"—":(v>=0?"+":"")+v.toFixed(2)+"%";
+const sym=()=>SYMBOLS[symbolIndex];
+$("symbol").innerHTML=SYMBOLS.map((s,i)=>`<option value="${i}">${s[0]} · ${s[1]}</option>`).join("");
+function sma(a,n){return a.map((_,i)=>i<n-1?null:a.slice(i-n+1,i+1).reduce((x,y)=>x+y,0)/n)}
+function ema(a,n){let out=[],k=2/(n+1),v=null;a.forEach(x=>{v=v==null?x:x*k+v*(1-k);out.push(v)});return out}
+function rsi(a,n=14){let out=Array(a.length).fill(null),g=0,l=0;for(let i=1;i<a.length;i++){let d=a[i]-a[i-1];g+=(Math.max(d,0)-(i>n?Math.max(a[i-n]-a[i-n-1],0):0))/Math.min(i,n);l+=(Math.max(-d,0)-(i>n?Math.max(a[i-n-1]-a[i-n],0):0))/Math.min(i,n);if(i>=n)out[i]=l===0?100:100-100/(1+g/l)}return out}
+function atr(cs,n=14){let tr=cs.map((c,i)=>i?Math.max(c.h-c.l,Math.abs(c.h-cs[i-1].c),Math.abs(c.l-cs[i-1].c)):c.h-c.l);return tr.map((_,i)=>i<n-1?null:tr.slice(i-n+1,i+1).reduce((a,b)=>a+b,0)/n)}
+function macd(a){let e12=ema(a,12),e26=ema(a,26),m=a.map((_,i)=>e12[i]-e26[i]),s=ema(m,9);return {m,s,h:m.map((v,i)=>v-s[i])}}
+function parseData(result){const q=result.indicators.quote[0],ts=result.timestamp||[];let out=[];ts.forEach((t,i)=>{if(q.open[i]!=null&&q.high[i]!=null&&q.low[i]!=null&&q.close[i]!=null)out.push({t,o:q.open[i],h:q.high[i],l:q.low[i],c:q.close[i],v:q.volume?.[i]||0})});return out.slice(-180)}
+async function fetchChart(){const tf=$("tf").value.split("|");let u=`/api/chart?s=${encodeURIComponent(sym()[2])}&i=${tf[0]}&r=${tf[1]}`;let r=await fetch(u);if(!r.ok)throw Error("Local API returned "+r.status);let j=await r.json();if(j.chart?.error)throw Error(j.chart.error.description||"Yahoo Finance error");if(!j.chart?.result?.[0])throw Error("No market data returned");return j.chart.result[0]}
+function pivots(cs,span=3){let hi=[],lo=[];for(let i=span;i<cs.length-span;i++){let H=true,L=true;for(let k=i-span;k<=i+span;k++){if(k!==i&&cs[k].h>=cs[i].h)H=false;if(k!==i&&cs[k].l<=cs[i].l)L=false}if(H)hi.push({i,p:cs[i].h});if(L)lo.push({i,p:cs[i].l})}return{hi,lo}}
+function analyze(){
+ const closes=candles.map(c=>c.c),e20=ema(closes,20),e50=ema(closes,50),e200=ema(closes,200),R=rsi(closes),A=atr(candles),M=macd(closes),last=candles.at(-1),prev=candles.at(-2),p=pivots(candles),n=candles.length;
+ let trend=e20[n-1]>e50[n-1]&&last.c>e20[n-1]?"Bullish":e20[n-1]<e50[n-1]&&last.c<e20[n-1]?"Bearish":"Sideways";
+ let bos="No confirmed break",choch="No change of character",lastHi=p.hi.at(-1),lastLo=p.lo.at(-1);
+ if(lastHi&&last.c>lastHi.p)bos="Bullish BOS above "+fmt(lastHi.p);
+ if(lastLo&&last.c<lastLo.p)bos="Bearish BOS below "+fmt(lastLo.p);
+ if(lastHi&&lastLo){let priorTrend=e20[Math.max(0,lastHi.i)]>e50[Math.max(0,lastHi.i)]?"Bullish":"Bearish";if(priorTrend==="Bearish"&&last.c>lastHi.p)choch="Bullish CHoCH";if(priorTrend==="Bullish"&&last.c<lastLo.p)choch="Bearish CHoCH"}
+ let sweep="No recent liquidity sweep";for(let i=Math.max(3,n-8);i<n;i++){let oldHi=p.hi.filter(x=>x.i<i-1).at(-1),oldLo=p.lo.filter(x=>x.i<i-1).at(-1);if(oldHi&&candles[i].h>oldHi.p&&candles[i].c<oldHi.p)sweep="Buy-side liquidity swept near "+fmt(oldHi.p);if(oldLo&&candles[i].l<oldLo.p&&candles[i].c>oldLo.p)sweep="Sell-side liquidity swept near "+fmt(oldLo.p)}
+ let fvgs=[];for(let i=Math.max(2,n-35);i<n;i++){if(candles[i].l>candles[i-2].h)fvgs.push({type:"Bullish FVG",low:candles[i-2].h,high:candles[i].l,i});if(candles[i].h<candles[i-2].l)fvgs.push({type:"Bearish FVG",low:candles[i].h,high:candles[i-2].l,i})}
+ let sig="WAIT",why="No aligned trend and momentum";if(trend==="Bullish"&&R[n-1]<70&&M.h[n-1]>0)sig="BUY",why="EMA trend + positive MACD + RSI below 70";if(trend==="Bearish"&&R[n-1]>30&&M.h[n-1]<0)sig="SELL",why="EMA trend + negative MACD + RSI above 30";
+ return {e20,e50,e200,R,A,M,trend,bos,choch,sweep,fvgs,p,sig,why,last,prev,atr:A[n-1]||Math.abs(last.h-last.l),rsi:R[n-1],macd:M.m[n-1],hist:M.h[n-1]};
+}
+function drawChart(a){
+ let c=$("chart"),ctx=c.getContext("2d"),d=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;c.width=w*d;c.height=h*d;ctx.scale(d,d);ctx.clearRect(0,0,w,h);
+ const pad={l:8,r:68,t:12,b:18},pw=w-pad.l-pad.r,ph=h-pad.t-pad.b;let min=Math.min(...candles.map(x=>x.l)),max=Math.max(...candles.map(x=>x.h)),range=max-min||1;min-=range*.07;max+=range*.07;const Y=v=>pad.t+(max-v)/(max-min)*ph,X=i=>pad.l+(i+.5)*pw/candles.length,step=pw/candles.length;
+ ctx.font="10px system-ui";ctx.strokeStyle=getCss("--line");ctx.fillStyle=getCss("--muted");
+ for(let i=0;i<5;i++){let y=pad.t+i*ph/4,v=max-(max-min)*i/4;ctx.beginPath();ctx.moveTo(pad.l,y);ctx.lineTo(w-pad.r,y);ctx.stroke();ctx.fillText(fmt(v),w-pad.r+5,y+3)}
+ const line=(arr,color)=>{ctx.beginPath();ctx.strokeStyle=color;let started=false;arr.forEach((v,i)=>{if(v==null)return;let x=X(i),y=Y(v);if(!started){ctx.moveTo(x,y);started=true}else ctx.lineTo(x,y)});ctx.stroke()};
+ if($("fvg").checked){a.fvgs.slice(-8).forEach(z=>{ctx.fillStyle=z.type.startsWith("Bull")?"rgba(32,201,151,.13)":"rgba(255,100,124,.13)";let x=X(z.i)-step*2,y=Y(z.high),hh=Y(z.low)-y;ctx.fillRect(x,y,Math.max(step*3,2),hh)})}
+ if($("levels").checked){a.p.hi.slice(-4).forEach(z=>{ctx.strokeStyle="rgba(255,100,124,.6)";ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(pad.l,Y(z.p));ctx.lineTo(w-pad.r,Y(z.p));ctx.stroke()});a.p.lo.slice(-4).forEach(z=>{ctx.strokeStyle="rgba(32,201,151,.6)";ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(pad.l,Y(z.p));ctx.lineTo(w-pad.r,Y(z.p));ctx.stroke()});ctx.setLineDash([])}
+ candles.forEach((k,i)=>{let x=X(i),up=k.c>=k.o,col=up?getCss("--green"):getCss("--red");ctx.strokeStyle=col;ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(x,Y(k.h));ctx.lineTo(x,Y(k.l));ctx.stroke();let top=Y(Math.max(k.o,k.c)),bot=Y(Math.min(k.o,k.c));ctx.fillRect(x-step*.32,top,Math.max(1,step*.64),Math.max(1,bot-top))});
+ if($("ema20").checked)line(a.e20,getCss("--blue"));if($("ema50").checked)line(a.e50,getCss("--yellow"));if($("ema200").checked)line(a.e200,getCss("--purple"));
+ if($("signalsOn").checked){ctx.fillStyle=a.sig==="BUY"?getCss("--green"):a.sig==="SELL"?getCss("--red"):getCss("--yellow");ctx.beginPath();ctx.arc(X(candles.length-1),Y(a.last.c),5,0,Math.PI*2);ctx.fill()}
+ ctx.fillStyle=getCss("--text");ctx.fillText("Current "+fmt(a.last.c),pad.l+4,12);
+}
+function getCss(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim()}
+function drawVolume(){let c=$("volume"),x=c.getContext("2d"),d=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;c.width=w*d;c.height=h*d;x.scale(d,d);x.clearRect(0,0,w,h);let max=Math.max(1,...candles.map(k=>k.v));let step=w/candles.length;candles.forEach((k,i)=>{x.fillStyle=k.c>=k.o?getCss("--green"):getCss("--red");let bh=(k.v/max)*(h-8);x.fillRect(i*step+step*.1,h-bh,Math.max(1,step*.8),bh)})}
+function drawIndicator(a){let c=$("indicator"),x=c.getContext("2d"),d=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;c.width=w*d;c.height=h*d;x.scale(d,d);x.clearRect(0,0,w,h);let vals=a.R.filter(v=>v!=null),min=0,max=100;x.strokeStyle=getCss("--line");[30,50,70].forEach(v=>{let y=h-(v/100)*h;x.beginPath();x.moveTo(0,y);x.lineTo(w,y);x.stroke()});x.strokeStyle=getCss("--purple");x.beginPath();let start=false;a.R.forEach((v,i)=>{if(v==null)return;let xx=i*w/candles.length,yy=h-v/100*h;if(!start){x.moveTo(xx,yy);start=true}else x.lineTo(xx,yy)});x.stroke();x.fillStyle=getCss("--muted");x.font="10px system-ui";x.fillText("RSI 14",5,12)}
+function render(a){
+ let prevClose=lastResult?.meta?.chartPreviousClose||candles[0].o,change=(a.last.c/prevClose-1)*100;
+ $("price").textContent=fmt(a.last.c);$("change").textContent=pct(change)+" · prev close basis";$("change").className=change>=0?"positive":"negative";
+ $("trend").textContent=a.trend;$("trend").className=a.trend==="Bullish"?"positive":a.trend==="Bearish"?"negative":"";
+ $("trendDetail").textContent=`EMA20 ${fmt(a.e20.at(-1))} / EMA50 ${fmt(a.e50.at(-1))}`;
+ $("rsi").textContent=fmt(a.rsi);$("rsiState").textContent=a.rsi>70?"Overbought":a.rsi<30?"Oversold":"Neutral";
+ $("macd").textContent=fmt(a.macd);$("macdState").textContent=`Histogram ${fmt(a.hist)}`;$("atr").textContent=fmt(a.atr);
+ $("chartTitle").textContent=`${sym()[0]} · ${$("tf").selectedOptions[0].textContent}`;
+ $("ohlc").textContent=`O ${fmt(a.last.o)} H ${fmt(a.last.h)} L ${fmt(a.last.l)} C ${fmt(a.last.c)}`;
+ $("structure").innerHTML=[["Structure",a.trend],["BOS",a.bos],["CHoCH",a.choch],["Liquidity sweep",a.sweep],["Signal",a.sig+" — "+a.why]].map(x=>`<div class="signal"><small class="muted">${x[0]}</small><br><b>${x[1]}</b></div>`).join("");
+ let buy=a.sig==="BUY",sell=a.sig==="SELL",entry=a.last.c,sl=buy?entry-1.5*a.atr:sell?entry+1.5*a.atr:entry-1.5*a.atr,dir=buy?1:-1;
+ $("tradePlan").innerHTML=`<div class="signal"><b class="${buy?"positive":sell?"negative":""}">${a.sig}</b><div class="note">${a.why}</div></div><table><tr><td>Entry reference</td><td>${fmt(entry)}</td></tr><tr><td>Stop loss (1.5 ATR)</td><td>${fmt(sl)}</td></tr><tr><td>Target 1 (1R)</td><td>${fmt(entry+dir*Math.abs(entry-sl))}</td></tr><tr><td>Target 2 (2R)</td><td>${fmt(entry+dir*2*Math.abs(entry-sl))}</td></tr><tr><td>Target 3 (3R)</td><td>${fmt(entry+dir*3*Math.abs(entry-sl))}</td></tr></table>`;
+ $("zones").innerHTML=a.fvgs.slice(-10).reverse().map(z=>`<div class="signal"><b>${z.type}</b><div class="note">${fmt(z.low)} – ${fmt(z.high)} · candle ${z.i+1}</div></div>`).join("")||"No recent three-candle FVG detected.";
+ $("summary").innerHTML=`<div class="signal">EMA 20 / 50: <b>${a.trend}</b></div><div class="signal">RSI 14: <b>${fmt(a.rsi)}</b> (${a.rsi>70?"Overbought":a.rsi<30?"Oversold":"Neutral"})</div><div class="signal">MACD histogram: <b>${fmt(a.hist)}</b></div><div class="signal">ATR 14: <b>${fmt(a.atr)}</b></div><div class="signal">Volume: <b>${fmt(a.last.v)}</b></div>`;
+ $("candles").innerHTML=candles.slice(-20).reverse().map(k=>`<tr><td>${new Date(k.t*1000).toLocaleString()}</td><td>${fmt(k.o)}</td><td>${fmt(k.h)}</td><td>${fmt(k.l)}</td><td>${fmt(k.c)}</td><td>${fmt(k.v)}</td></tr>`).join("");
+ $("signalBox").innerHTML=`<div class="signal"><b class="${buy?"positive":sell?"negative":""}">${a.sig}</b><div class="note">${a.why}</div><div class="note">Trend ${a.trend} · RSI ${fmt(a.rsi)} · MACD hist ${fmt(a.hist)}</div></div>`;
+ drawChart(a);drawVolume();drawIndicator(a);
+}
+async function load(){ $("status").textContent="Loading "+sym()[0]+"…";$("status").className="status";try{lastResult=await fetchChart();candles=parseData(lastResult);if(candles.length<25)throw Error("Not enough candles for indicators");let a=analyze();render(a);$("status").textContent="Updated "+new Date().toLocaleTimeString()+" · data source Yahoo Finance";}catch(e){$("status").textContent="Data error: "+e.message+" · Is server.py running?";$("status").className="status error"}}
+function watchlist(){ $("watchlist").innerHTML=SYMBOLS.map((s,i)=>`<div class="watchrow" data-i="${i}"><span><b>${s[0]}</b><br><small class="muted">${s[1]}</small></span><span class="muted">${i===symbolIndex?"● Selected":"Open chart"}</span></div>`).join("")}
+$("watchlist").onclick=e=>{let r=e.target.closest(".watchrow");if(r){symbolIndex=+r.dataset.i;$("symbol").value=symbolIndex;watchlist();load()}};
+$("symbol").onchange=()=>{symbolIndex=+$("symbol").value;watchlist();load()};
+$("tf").onchange=load;$("reload").onclick=load;$("pause").onclick=()=>{paused=!paused;$("pause").textContent=paused?"▶ Resume":"Ⅱ Pause";if(!paused)load()};
+$("refresh").onchange=setupTimer;function setupTimer(){clearInterval(timer);timer=setInterval(()=>{if(!paused)load()},+$("refresh").value*1000)}
+["ema20","ema50","ema200","fvg","levels","signalsOn"].forEach(id=>$(id).onchange=()=>{if(candles.length)render(analyze())});
+$("theme").onclick=()=>{document.documentElement.classList.toggle("light");if(candles.length)render(analyze())};
+$("calcRisk").onclick=()=>{let bal=+$("balance").value,risk=+$("riskPct").value,dist=+$("stopDist").value;if(!(bal>0&&risk>0&&dist>0)){$("riskResult").textContent="Enter positive valid values.";return}let money=bal*risk/100,size=money/dist;$("riskResult").innerHTML=`Risk amount: <b>${fmt(money)}</b><br>Position size (units): <b>${fmt(size)}</b><br><span class="note">Formula: balance × risk% ÷ stop distance. Contract size, lot size and currency conversion are not included.</span>`};
+window.addEventListener("resize",()=>{if(candles.length)render(analyze())});
+watchlist();setupTimer();load();
+</script></body></html>
