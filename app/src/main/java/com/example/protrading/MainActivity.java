@@ -29,6 +29,9 @@ public class MainActivity extends Activity {
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(true);
+        // Allow the bundled file dashboard to call the intercepted local API route.
+        settings.setAllowFileAccessFromFileURLs(true);
+        settings.setAllowUniversalAccessFromFileURLs(true);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         webView.setWebViewClient(new WebViewClient() {
             @Override
@@ -61,7 +64,7 @@ public class MainActivity extends Activity {
                         conn.disconnect();
                         return new WebResourceResponse("application/json", "UTF-8", code, 
                                 code == 200 ? "OK" : "Upstream Error",
-                                java.util.Collections.singletonMap("Cache-Control", "no-store"),
+                                corsHeaders(),
                                 new ByteArrayInputStream(bytes));
                     } catch (Exception e) {
                         String msg = "{\"error\":\"" + e.getClass().getSimpleName() + ": " +
@@ -80,9 +83,18 @@ public class MainActivity extends Activity {
         webView.loadUrl("file:///android_asset/index.html");
     }
 
+    private java.util.Map<String, String> corsHeaders() {
+        java.util.Map<String, String> headers = new java.util.HashMap<>();
+        headers.put("Cache-Control", "no-store");
+        headers.put("Access-Control-Allow-Origin", "*");
+        headers.put("Access-Control-Allow-Methods", "GET, OPTIONS");
+        headers.put("Access-Control-Allow-Headers", "Content-Type");
+        return headers;
+    }
+
     private WebResourceResponse response(int code, String reason, String body) {
         return new WebResourceResponse("application/json", "UTF-8", code, reason,
-                java.util.Collections.emptyMap(),
+                corsHeaders(),
                 new ByteArrayInputStream(body.getBytes(StandardCharsets.UTF_8)));
     }
 
